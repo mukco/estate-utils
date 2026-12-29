@@ -7,3 +7,4 @@ gem "rspec"
 # — there is no Rails here, and that is the point: the gem reads through to
 # Rails.cache when a Rails exists and takes a store when one does not, so the
 # extraction can be shown to be clean without an application to lean on.
+gem "webmock"
