@@ -6,6 +6,7 @@ require "active_support"
 require "active_support/core_ext/object/blank"
 require "active_support/core_ext/integer/time"
 require "active_support/core_ext/numeric/time"
+require "active_support/isolated_execution_state"
 
 require_relative "cache/version"
 require_relative "cache/answer_log"
@@ -37,7 +38,7 @@ module Estate
       # rather than memoised — apps and specs swap Rails.cache under us, and a
       # cached reference here would quietly keep writing to the old store.
       def store
-        @store || rails_cache ||
+        scoped(:store) || @store || rails_cache ||
           raise(NotConfigured, "Estate::Cache.store is unset and there is no Rails.cache to fall back to")
       end
 
@@ -58,7 +59,19 @@ module Estate
       # the last good answer; silence would mean an app whose answers simply
       # never refresh, which is exactly the kind of failure that hides for weeks.
       def refresh_job
-        @refresh_job || NullRefreshJob
+        scoped(:refresh_job) || @refresh_job || NullRefreshJob
+      end
+
+      # An app that holds several others' work (Sports) keeps each one's answers
+      # apart: inside the block, this store and this job are the ones used. For
+      # this thread or fiber only — a thread started inside sets its own.
+      # The store may be a callable, looked up each time.
+      def with(store: nil, refresh_job: nil)
+        before = ActiveSupport::IsolatedExecutionState[:estate_cache]
+        ActiveSupport::IsolatedExecutionState[:estate_cache] = { store: store, refresh_job: refresh_job }
+        yield
+      ensure
+        ActiveSupport::IsolatedExecutionState[:estate_cache] = before
       end
 
       # For specs and for a boot that reconfigures.
@@ -67,6 +80,11 @@ module Estate
       end
 
       private
+
+      def scoped(name)
+        value = ActiveSupport::IsolatedExecutionState[:estate_cache]&.dig(name)
+        value.respond_to?(:call) ? value.call : value
+      end
 
       def rails_cache
         return nil unless defined?(::Rails) && ::Rails.respond_to?(:cache)

@@ -115,14 +115,14 @@ module Estate
 
           response = connection(timeout: COMPLETION_TIMEOUT).post("/v1/chat/completions") do |req|
             req.headers["Content-Type"] = "application/json"
-            req.headers["X-Client-Id"]  = ENV["LLM_CLIENT_ID"]
+            req.headers["X-Client-Id"]  = Llm.client_id
             # Which of this app's jobs the call is. The gateway bills, caps and
             # switches off by X-Client-Id — one app, one bill — and may route by
             # X-Client-Call, so a short structured answer need not use the model
             # that writes an analysis. Nothing here chooses a model; the gateway
             # does, from a row, which is still the whole point.
             req.headers["X-Client-Call"] = interaction_type if interaction_type.present?
-            req.headers["Authorization"] = "Bearer #{ENV["LLM_API_KEY"]}" if ENV["LLM_API_KEY"].present?
+            req.headers["Authorization"] = "Bearer #{Llm.api_key}" if Llm.api_key
             req.body = JSON.generate(body)
           end
 
@@ -166,9 +166,9 @@ module Estate
 
           response = connection(timeout: COMPLETION_TIMEOUT).post("/v1/chat/completions") do |req|
             req.headers["Content-Type"] = "application/json"
-            req.headers["X-Client-Id"]  = ENV["LLM_CLIENT_ID"]
+            req.headers["X-Client-Id"]  = Llm.client_id
             req.headers["X-Client-Call"] = interaction_type if interaction_type.present?
-            req.headers["Authorization"] = "Bearer #{ENV["LLM_API_KEY"]}" if ENV["LLM_API_KEY"].present?
+            req.headers["Authorization"] = "Bearer #{Llm.api_key}" if Llm.api_key
             req.body = JSON.generate(body)
           end
 
@@ -184,11 +184,11 @@ module Estate
 
           total = 0
           chunks.each_slice(batch_size) do |batch|
-            body = JSON.generate({ client_id: ENV["LLM_CLIENT_ID"], chunks: batch })
+            body = JSON.generate({ client_id: Llm.client_id, chunks: batch })
             response = connection(timeout: INGEST_TIMEOUT).post("/knowledge/ingest") do |req|
               req.headers["Content-Type"] = "application/json"
-              req.headers["X-Client-Id"]  = ENV["LLM_CLIENT_ID"]
-              req.headers["Authorization"] = "Bearer #{ENV["LLM_API_KEY"]}" if ENV["LLM_API_KEY"].present?
+              req.headers["X-Client-Id"]  = Llm.client_id
+              req.headers["Authorization"] = "Bearer #{Llm.api_key}" if Llm.api_key
               req.body = body
             end
             result = JSON.parse(response.body)
@@ -202,8 +202,8 @@ module Estate
         def search_knowledge(query)
           response = connection(timeout: LOOKUP_TIMEOUT).get("/knowledge/search") do |req|
             req.params["q"] = query
-            req.headers["X-Client-Id"] = ENV["LLM_CLIENT_ID"]
-            req.headers["Authorization"] = "Bearer #{ENV["LLM_API_KEY"]}" if ENV["LLM_API_KEY"].present?
+            req.headers["X-Client-Id"] = Llm.client_id
+            req.headers["Authorization"] = "Bearer #{Llm.api_key}" if Llm.api_key
           end
           response.status == 200 ? { results: response.body.strip.presence } : { results: nil }
         rescue Faraday::Error
@@ -213,8 +213,8 @@ module Estate
         def fetch_knowledge(interaction_type)
           query = CGI.escape(interaction_type.tr("_", " "))
           response = connection(timeout: LOOKUP_TIMEOUT).get("/knowledge/#{interaction_type}?q=#{query}") do |req|
-            req.headers["X-Client-Id"] = ENV["LLM_CLIENT_ID"]
-            req.headers["Authorization"] = "Bearer #{ENV["LLM_API_KEY"]}" if ENV["LLM_API_KEY"].present?
+            req.headers["X-Client-Id"] = Llm.client_id
+            req.headers["Authorization"] = "Bearer #{Llm.api_key}" if Llm.api_key
           end
           response.status == 200 ? response.body.strip.presence : nil
         rescue Faraday::Error
