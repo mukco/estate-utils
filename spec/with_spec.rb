@@ -34,6 +34,8 @@ RSpec.describe "a scope inside one app" do # rubocop:disable RSpec/DescribeClass
       asked << r.headers.slice("X-Client-Id", "Authorization")
       { body: answer }
     end
+    # The retry middleware is the app's to load.
+    allow(Estate::Llm::Service).to receive(:connection) { Faraday.new(url: "http://gateway") }
     ask = -> { Estate::Llm::Service.json_completion(system_prompt: "", user_payload: {}, interaction_type: "t") }
     ask.call
     Estate::Llm.with(client_id: "football", api_key: "football-token") { ask.call }
