@@ -25,7 +25,8 @@ module Estate
 
       # Whose account at the gateway a call goes on. One per app, from its
       # environment, unless the work inside the block is another's: Sports
-      # holds several sports, each with its own token and monthly cap.
+      # holds several sports, each with its own token and monthly cap. For this
+      # thread: one started inside opens its own.
       def with(client_id:, api_key:)
         before = ActiveSupport::IsolatedExecutionState[:estate_llm]
         ActiveSupport::IsolatedExecutionState[:estate_llm] = { client_id: client_id, api_key: api_key }

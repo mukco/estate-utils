@@ -63,10 +63,13 @@ module Estate
       end
 
       # An app that holds several others' work (Sports) keeps each one's answers
-      # apart: inside the block, this store and this job are the ones used. For
-      # this thread or fiber only — a thread started inside sets its own.
-      # The store may be a callable, looked up each time.
-      def with(store: nil, refresh_job: nil)
+      # apart: inside the block, this store and this job are the ones used.
+      # Both are required, or half a scope would act on the app's own. It holds
+      # for this thread; a thread started inside, and the rebuild job when it
+      # runs, open their own. The store may be a callable, looked up each time.
+      def with(store:, refresh_job:)
+        raise ArgumentError, "a scope needs its own store and refresh job" if store.nil? || refresh_job.nil?
+
         before = ActiveSupport::IsolatedExecutionState[:estate_cache]
         ActiveSupport::IsolatedExecutionState[:estate_cache] = { store: store, refresh_job: refresh_job }
         yield

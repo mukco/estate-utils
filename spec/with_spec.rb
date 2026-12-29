@@ -20,10 +20,15 @@ RSpec.describe "a scope inside one app" do # rubocop:disable RSpec/DescribeClass
   end
 
   it "restores what was there when the work inside breaks" do
-    expect { Estate::Cache.with(store: own) { raise "x" } }.to raise_error("x")
+    expect { Estate::Cache.with(store: own, refresh_job: job) { raise "x" } }.to raise_error("x")
     expect(Estate::Cache.store).not_to eq(own)
     expect { Estate::Llm.with(client_id: "a", api_key: "b") { raise "x" } }.to raise_error("x")
     expect(Estate::Llm.client_id).to eq(ENV["LLM_CLIENT_ID"])
+  end
+
+  it "takes no half a scope, which would act on the app's own" do
+    expect { Estate::Cache.with(store: own, refresh_job: nil) { nil } }.to raise_error(ArgumentError)
+    expect { Estate::Cache.with(store: nil, refresh_job: job) { nil } }.to raise_error(ArgumentError)
   end
 
   it "asks the gateway on its own account, and never with the app's token" do
