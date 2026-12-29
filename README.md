@@ -88,3 +88,10 @@ real seams rather than decoration.
 ```
 bundle install && bundle exec rspec
 ```
+
+## Estate::Live
+
+Live NBA and NFL games as ESPN pushes them to its own scoreboard page, for an
+app's ActionCable channels. One connection per app, open only while a page
+shows a game that is on. See `lib/estate/live.rb`. ESPN's feed isn't documented:
+always ask the ordinary way as well.
