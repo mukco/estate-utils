@@ -16,7 +16,7 @@ RSpec.describe Estate::Live::Board do
 
   it "says a game the way the pages need it" do
     expect(board.rows).to eq([{ sport: "nba", id: "9", state: "in", name: "STATUS_IN_PROGRESS", text: "In Progress", detail: "2:10 - 4th", completed: false,
-                                clock: "2:10", period: 4, home: { score: 90, lines: [90] }, away: { score: 88, lines: [88] }, last: nil, situation: nil }])
+                                clock: "2:10", period: 4, home: { score: 90, lines: [90] }, away: { score: 88, lines: [88] }, last: nil, play: nil, situation: nil }])
   end
 
   it "follows a free throw and a new period, and names each changed game once" do
@@ -50,6 +50,21 @@ RSpec.describe Estate::Live::Board do
   it "says basketball's last play, and no down" do
     row = board.apply([patch("situation", { "lastPlay" => { "text" => "Rudy Gobert defensive rebound " } }, op: "add")]).first
     expect(row).to include(last: "Rudy Gobert defensive rebound", situation: nil)
+  end
+
+  it "says the play with whom it is about" do
+    said = { "id" => "7", "type" => { "text" => "Bad Pass\nTurnover" }, "text" => " Jerami Grant lost ball turnover (Carter Bryant steals)", "scoreValue" => 0, "team" => { "id" => "29" },
+             "athletesInvolved" => [{ "id" => "2991070", "displayName" => "Jerami Grant", "shortName" => "J. Grant", "headshot" => "https://a.espncdn.com/x.png", "team" => { "id" => "29" } }] }
+    row = board.apply([patch("situation", { "lastPlay" => said }, op: "add")]).first
+    expect(row[:play]).to eq({ id: "7", text: row[:last], type: "Bad Pass Turnover", value: 0, team: "29",
+                               players: [{ id: "2991070", name: "Jerami Grant", short: "J. Grant", team: "29" }] })
+  end
+
+  it "says a timeout with its team, the end of a quarter with nobody, and nothing between plays" do
+    timeout = { "lastPlay" => { "id" => "8", "type" => { "text" => "Full Timeout" }, "text" => "Magic Full timeout", "team" => { "id" => "19" } } }
+    expect(described_class.play(timeout)).to include(team: "19", players: [], value: 0)
+    expect(described_class.play({ "lastPlay" => { "text" => "End of the 2nd Quarter" } })).to include(id: nil, type: nil, team: nil, players: [])
+    expect([nil, {}, { "lastPlay" => { "text" => " " } }, { "lastPlay" => { "team" => { "id" => "1" } } }].map { described_class.play(_1) }).to all(be_nil)
   end
 
   it "removes from lists and objects" do

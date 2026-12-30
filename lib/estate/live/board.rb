@@ -14,6 +14,20 @@ module Estate
         @rows = @events.transform_values { |e| row(e) }
       end
 
+      # What just happened, from a game's situation: the sentence with whom it is
+      # about, all from the one play, so nobody's face goes beside another's. Only
+      # who ESPN lists, in its order: on a block that is the shooter, though the
+      # sentence opens with the blocker. nil between plays.
+      def self.play(now)
+        play = now&.dig("lastPlay")
+        text = play && play["text"].to_s.strip.presence or return
+
+        { id: play["id"]&.to_s, text:, type: play.dig("type", "text")&.squish, value: play["scoreValue"].to_i, team: play.dig("team", "id")&.to_s,
+          players: Array(play["athletesInvolved"]).filter_map do |a|
+            { id: a["id"].to_s, name: a["displayName"] || a["fullName"], short: a["shortName"], team: a.dig("team", "id")&.to_s } if a["id"].present?
+          end }
+      end
+
       def rows = @rows.values.compact
 
       # Applies a message's patches and returns the games they changed. A patch
@@ -47,7 +61,7 @@ module Estate
         return unless sides["home"] && sides["away"]
 
         { sport: @sport, id: event["id"].to_s, state: type["state"], name: type["name"], text: type["description"], detail: type["shortDetail"], completed: type["completed"] == true,
-          clock: status["displayClock"], period: status["period"].to_i, home: side(sides["home"]), away: side(sides["away"]), last: last(game["situation"]), situation: situation(game["situation"]) }
+          clock: status["displayClock"], period: status["period"].to_i, home: side(sides["home"]), away: side(sides["away"]), last: last(game["situation"]), play: self.class.play(game["situation"]), situation: situation(game["situation"]) }
       end
 
       def last(now) = now&.dig("lastPlay", "text")&.strip.presence
